@@ -1,0 +1,13 @@
+[package]
+name = "cc-switch-soup2"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT"
+
+[lib]
+name = "soup"
+
+[dependencies]
+glib = "0.18"
+ffi = { package = "soup2-sys", version = "=0.2.0", features = ["v2_70"] }

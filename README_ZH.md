@@ -279,6 +279,7 @@ Claude Code、Codex、Gemini CLI 等 AI 编程工具各有各的配置格式。�
 - **Windows**：Windows 10 及以上
 - **macOS**：macOS 12 (Monterey) 及以上
 - **Linux**：x86_64 或 ARM64，需要 glibc 2.35+ 和 WebKitGTK 4.1，例如 Ubuntu 22.04+、Debian 12+ 及较新的 Fedora；RHEL / Rocky / Alma 8–9 暂不支持
+- **Ubuntu 20.04 amd64 本地构建**可使用系统的 WebKitGTK 4.0。见[原生安装包和升级说明](scripts/focal/README.md)。
 
 ### Windows 用户
 

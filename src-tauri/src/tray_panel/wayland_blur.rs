@@ -15,6 +15,18 @@ const PANEL_KEY: &str = "cc-switch-wayland-blur-panel";
 const BLUR_CAPABILITY: u32 = 1;
 const MARSHAL_DESTROY: u32 = 1;
 type Proxy = c_void;
+type MarshalFlags =
+    unsafe extern "C" fn(*mut Proxy, u32, *const Interface, u32, u32, ...) -> *mut Proxy;
+
+fn marshal_flags() -> Option<MarshalFlags> {
+    // This optional effect uses Wayland 1.20. Older clients still support ordinary GTK windows.
+    // SAFETY: libwayland-client is linked for the lifetime of the process. The type matches its C ABI.
+    unsafe {
+        let symbol = libc::dlsym(libc::RTLD_DEFAULT, c"wl_proxy_marshal_flags".as_ptr());
+        NonNull::new(symbol)
+            .map(|address| std::mem::transmute::<*mut c_void, MarshalFlags>(address.as_ptr()))
+    }
+}
 
 #[repr(C)]
 struct Interface {
@@ -104,14 +116,6 @@ extern "C" {
         listener: *const c_void,
         data: *mut c_void,
     ) -> c_int;
-    fn wl_proxy_marshal_flags(
-        proxy: *mut Proxy,
-        opcode: u32,
-        interface: *const Interface,
-        version: u32,
-        flags: u32,
-        ...
-    ) -> *mut Proxy;
 }
 
 extern "C" {
@@ -138,8 +142,8 @@ static REGISTRY_LISTENER: RegistryListener = RegistryListener {
 };
 static MANAGER_LISTENER: ManagerListener = ManagerListener { capabilities };
 
-#[derive(Default)]
 struct BlurGlobal {
+    marshal: MarshalFlags,
     manager: Cell<Option<(u32, NonNull<Proxy>)>>,
     can_blur: Cell<bool>,
     panel: WeakRef<gtk::ApplicationWindow>,
@@ -166,7 +170,13 @@ impl BlurGlobal {
     }
 
     fn discover(display: &gtk::gdk::Display) -> Option<Box<Self>> {
-        let global = Box::new(Self::default());
+        let marshal = marshal_flags()?;
+        let global = Box::new(Self {
+            marshal,
+            manager: Cell::default(),
+            can_blur: Cell::default(),
+            panel: WeakRef::new(),
+        });
         // SAFETY: Only called for a live Wayland GdkDisplay on the GTK thread.
         // The private queue keeps the initial round trips from dispatching GTK
         // events reentrantly. The registry and its listener survive on GDK's
@@ -177,7 +187,7 @@ impl BlurGlobal {
             let registry = NonNull::new(wl_proxy_create_wrapper(connection)).and_then(|wrapper| {
                 let wrapper = wrapper.as_ptr();
                 wl_proxy_set_queue(wrapper, queue.as_ptr());
-                let registry = wl_proxy_marshal_flags(
+                let registry = marshal(
                     wrapper,
                     1,
                     &wl_registry_interface,
@@ -239,7 +249,7 @@ unsafe extern "C" fn registry_global(
     {
         return;
     }
-    let manager = wl_proxy_marshal_flags(
+    let manager = (global.marshal)(
         registry,
         0,
         &MANAGER,
@@ -264,7 +274,7 @@ unsafe extern "C" fn registry_remove(data: *mut c_void, _: *mut Proxy, name: u32
     let global = &*data.cast::<BlurGlobal>();
     if let Some((_, manager)) = global.manager.get().filter(|&(id, _)| id == name) {
         global.manager.set(None);
-        destroy(manager);
+        destroy(global.marshal, manager);
         global.set_capability(false);
     }
 }
@@ -273,9 +283,9 @@ unsafe extern "C" fn capabilities(data: *mut c_void, _: *mut Proxy, flags: u32) 
     (&*data.cast::<BlurGlobal>()).set_capability(flags & BLUR_CAPABILITY != 0);
 }
 
-unsafe fn destroy(proxy: NonNull<Proxy>) {
+unsafe fn destroy(marshal: MarshalFlags, proxy: NonNull<Proxy>) {
     let proxy = proxy.as_ptr();
-    wl_proxy_marshal_flags(
+    marshal(
         proxy,
         0,
         ptr::null(),
@@ -349,6 +359,7 @@ impl Bounds {
 
 struct PanelBlur {
     app: AppHandle,
+    marshal: MarshalFlags,
     effect: Cell<Option<NonNull<Proxy>>>,
     bounds: Cell<Option<Bounds>>,
 }
@@ -380,7 +391,7 @@ impl PanelBlur {
                 return false;
             }
             let effect = self.effect.get().or_else(|| {
-                let effect = NonNull::new(wl_proxy_marshal_flags(
+                let effect = NonNull::new((self.marshal)(
                     manager.as_ptr(),
                     1,
                     &SURFACE_EFFECT,
@@ -397,7 +408,7 @@ impl PanelBlur {
             if let Some(bounds) = bounds {
                 let compositor = gdk_wayland_display_get_wl_compositor(display.to_glib_none().0);
                 let version = wl_proxy_get_version(compositor);
-                region = NonNull::new(wl_proxy_marshal_flags(
+                region = NonNull::new((self.marshal)(
                     compositor,
                     1,
                     &wl_region_interface,
@@ -407,20 +418,10 @@ impl PanelBlur {
                 ));
                 let Some(region) = region else { return false };
                 bounds.rounded(|x, y, width, height| {
-                    wl_proxy_marshal_flags(
-                        region.as_ptr(),
-                        1,
-                        ptr::null(),
-                        1,
-                        0,
-                        x,
-                        y,
-                        width,
-                        height,
-                    );
+                    (self.marshal)(region.as_ptr(), 1, ptr::null(), 1, 0, x, y, width, height);
                 });
             }
-            wl_proxy_marshal_flags(
+            (self.marshal)(
                 effect.as_ptr(),
                 1,
                 ptr::null(),
@@ -429,7 +430,7 @@ impl PanelBlur {
                 region.map_or(ptr::null_mut(), NonNull::as_ptr),
             );
             if let Some(region) = region {
-                destroy(region);
+                destroy(self.marshal, region);
             }
         }
         // The region is double-buffered; GTK commits the surface on redraw.
@@ -445,7 +446,7 @@ impl PanelBlur {
             .take()
             .filter(|_| !gtk::prelude::WidgetExt::display(widget).is_closed())
         {
-            unsafe { destroy(effect) };
+            unsafe { destroy(self.marshal, effect) };
         }
     }
 }
@@ -474,15 +475,18 @@ pub(super) fn attach(window: &WebviewWindow) {
     let Some(global) = BlurGlobal::for_display(&display) else {
         return;
     };
+    // SAFETY: The display owns the listener state for this call.
+    let global = unsafe { global.as_ref() };
     let panel = Rc::new(PanelBlur {
         app: window.app_handle().clone(),
+        marshal: global.marshal,
         effect: Cell::default(),
         bounds: Cell::default(),
     });
     // SAFETY: The display owns the listener state. This private key is only
     // used for the blur state on this widget.
     unsafe {
-        global.as_ref().panel.set(Some(&widget));
+        global.panel.set(Some(&widget));
         widget.set_data(PANEL_KEY, panel.clone());
     }
     let on_map = panel.clone();

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=CC Switch (Ubuntu 20.04)
+Comment=Manage AI providers and launch their terminals
+Comment[zh_CN]=管理供应商并打开供应商终端
+Exec=/usr/bin/cc-switch %U
+Icon=cc-switch
+StartupWMClass=cc-switch
+Categories=Development;
+MimeType=x-scheme-handler/ccswitch;
+Terminal=false

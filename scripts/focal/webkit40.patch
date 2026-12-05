@@ -1,0 +1,328 @@
+--- a/javascriptcore-rs-sys/Cargo.toml
++++ b/javascriptcore-rs-sys/Cargo.toml
+@@ -37,7 +37,7 @@
+ ]
+ 
+ [package.metadata.system-deps.javascriptcoregtk_4_1]
+-name = "javascriptcoregtk-4.1"
++name = "javascriptcoregtk-4.0"
+ version = "2.24"
+ 
+ [package.metadata.system-deps.javascriptcoregtk_4_1.v2_28]
+--- a/javascriptcore-rs-sys/src/lib.rs
++++ b/javascriptcore-rs-sys/src/lib.rs
+@@ -372,7 +372,7 @@
+   }
+ }
+ 
+-#[link(name = "javascriptcoregtk-4.1")]
++#[link(name = "javascriptcoregtk-4.0")]
+ extern "C" {
+ 
+   //=========================================================================
+--- a/soup2-sys/Cargo.toml
++++ b/soup2-sys/Cargo.toml
+@@ -105,13 +105,13 @@
+ version = "1.0"
+ 
+ [dependencies.gio-sys]
+-version = "0.15"
++version = "0.18"
+ 
+ [dependencies.glib-sys]
+-version = "0.15"
++version = "0.18"
+ 
+ [dependencies.gobject-sys]
+-version = "0.15"
++version = "0.18"
+ 
+ [dependencies.libc]
+ version = "0.2"
+@@ -121,7 +121,7 @@
+ [dev-dependencies.tempfile]
+ version = "3"
+ [build-dependencies.system-deps]
+-version = "5"
++version = "6"
+ 
+ [features]
+ dox = []
+--- a/tauri/Cargo.toml
++++ b/tauri/Cargo.toml
+@@ -331,7 +331,7 @@
+ 
+ [target.'cfg(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))'.dependencies.webkit2gtk]
+ version = "2"
+-features = ["v2_40"]
++features = ["v2_38"]
+ optional = true
+ 
+ [target.'cfg(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd", target_os = "windows", target_os = "macos"))'.dependencies.muda]
+--- a/tauri/scripts/ipc-protocol.js
++++ b/tauri/scripts/ipc-protocol.js
+@@ -17,7 +17,7 @@
+   let customProtocolIpcFailed = false
+ 
+   // on Android we never use it because Android does not have support to reading the request body
+-  const canUseCustomProtocol = osName !== 'android'
++  const canUseCustomProtocol = osName !== 'android' && osName !== 'linux'
+ 
+   function sendIpcMessage(message) {
+     const { cmd, callback, error, payload, options } = message
+--- a/tauri-runtime/Cargo.toml
++++ b/tauri-runtime/Cargo.toml
+@@ -100,7 +100,7 @@
+ 
+ [target.'cfg(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))'.dependencies.webkit2gtk]
+ version = "=2.0"
+-features = ["v2_40"]
++features = ["v2_38"]
+ 
+ [target.'cfg(target_os = "android")'.dependencies.jni]
+ version = "0.21"
+--- a/tauri-runtime-wry/Cargo.toml
++++ b/tauri-runtime-wry/Cargo.toml
+@@ -96,7 +96,6 @@
+     "drag-drop",
+     "protocol",
+     "os-webview",
+-    "linux-body",
+ ]
+ default-features = false
+ 
+@@ -109,7 +108,7 @@
+ 
+ [target.'cfg(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))'.dependencies.webkit2gtk]
+ version = "=2.0"
+-features = ["v2_40"]
++features = ["v2_38"]
+ 
+ [target.'cfg(target_os = "android")'.dependencies.jni]
+ version = "0.21"
+--- a/webkit2gtk/Cargo.toml
++++ b/webkit2gtk/Cargo.toml
+@@ -179,5 +179,5 @@
+ version = "1.8"
+ 
+ [dependencies.soup]
+-version = "0.5"
+-package = "soup3"
++version = "0.1"
++package = "cc-switch-soup2"
+--- a/webkit2gtk-sys/Cargo.toml
++++ b/webkit2gtk-sys/Cargo.toml
+@@ -55,7 +55,7 @@
+ all-features = true
+ 
+ [package.metadata.system-deps.webkit2gtk_4_1]
+-name = "webkit2gtk-4.1"
++name = "webkit2gtk-4.0"
+ version = "2.4"
+ 
+ [package.metadata.system-deps.webkit2gtk_4_1.v2_6]
+@@ -171,8 +171,8 @@
+ version = "0.2"
+ 
+ [dependencies.soup]
+-version = "0.5"
+-package = "soup3-sys"
++version = "=0.2.0"
++package = "soup2-sys"
+ 
+ [dev-dependencies.shell-words]
+ version = "1.0.0"
+--- a/webkit2gtk-sys/src/lib.rs
++++ b/webkit2gtk-sys/src/lib.rs
+@@ -3128,8 +3128,8 @@
+   }
+ }
+ 
+-#[link(name = "webkit2gtk-4.1")]
+-#[link(name = "javascriptcoregtk-4.1")]
++#[link(name = "webkit2gtk-4.0")]
++#[link(name = "javascriptcoregtk-4.0")]
+ extern "C" {
+ 
+   //=========================================================================
+--- a/wry/Cargo.toml
++++ b/wry/Cargo.toml
+@@ -67,7 +67,7 @@
+     "webkit2gtk",
+     "webkit2gtk-sys",
+     "dep:gtk",
+-    "soup3",
++    "soup",
+ ]
+ protocol = []
+ serde = ["dpi/serde"]
+@@ -145,6 +145,9 @@
+ [dependencies.dpi]
+ version = "0.1"
+ 
++[dependencies.libloading]
++version = "0.8"
++
+ [dependencies.http]
+ version = "1.1"
+ 
+@@ -212,8 +215,9 @@
+ [target.'cfg(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))'.dependencies.percent-encoding]
+ version = "2.3"
+ 
+-[target.'cfg(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))'.dependencies.soup3]
+-version = "0.5"
++[target.'cfg(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))'.dependencies.soup]
++package = "cc-switch-soup2"
++version = "0.1"
+ optional = true
+ 
+ [target.'cfg(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))'.dependencies.webkit2gtk]
+--- a/wry/src/webkitgtk/mod.rs
++++ b/wry/src/webkitgtk/mod.rs
+@@ -952,9 +952,9 @@
+     };
+     cookie_builder = cookie_builder.same_site(same_site);
+ 
+-    let expires = cookie.expires();
++    let expires = cookie.expires_timestamp();
+     let expires = match expires {
+-      Some(datetime) => cookie::time::OffsetDateTime::from_unix_timestamp(datetime.to_unix())
++      Some(timestamp) => cookie::time::OffsetDateTime::from_unix_timestamp(timestamp)
+         .ok()
+         .map(cookie::Expiration::DateTime),
+       None => Some(cookie::Expiration::Session),
+@@ -979,7 +979,7 @@
+     );
+ 
+     if let Some(dt) = cookie.expires_datetime() {
+-      soup_cookie.set_expires(&gtk::glib::DateTime::from_unix_utc(dt.unix_timestamp()).unwrap());
++      soup_cookie.set_expires_timestamp(dt.unix_timestamp());
+     }
+ 
+     if let Some(http_only) = cookie.http_only() {
+@@ -1029,13 +1029,16 @@
+   }
+ 
+   pub fn cookies(&self) -> Result<Vec<cookie::Cookie<'static>>> {
++    let (get_all, finish) = ffi::all_cookie_functions().ok_or_else(|| {
++      gtk::glib::Error::new(gtk::gio::IOErrorEnum::NotSupported, "Listing all cookies requires WebKitGTK 2.42")
++    })?;
+     let (tx, rx) = std::sync::mpsc::channel();
+     if let Some(cookies_manager) = self
+       .webview
+       .website_data_manager()
+       .and_then(|manager| manager.cookie_manager())
+     {
+-      cookies_manager.all_cookies(None::<&Cancellable>, move |cookies| {
++      cookies_manager.all_cookies(get_all, finish, None::<&Cancellable>, move |cookies| {
+         let cookies = cookies.map(|cookies| {
+           cookies
+             .into_iter()
+@@ -1177,6 +1180,8 @@
+   pub trait CookieManageExt: IsA<CookieManager> + 'static {
+     fn all_cookies<P: FnOnce(std::result::Result<Vec<soup::Cookie>, glib::Error>) + 'static>(
+       &self,
++      get_all: GetAll,
++      finish: GetAllFinish,
+       cancellable: Option<&impl IsA<Cancellable>>,
+       callback: P,
+     ) {
+@@ -1190,8 +1195,7 @@
+         "Async operations only allowed if the thread is owning the MainContext"
+       );
+ 
+-      let user_data: Box<glib::thread_guard::ThreadGuard<P>> =
+-        Box::new(glib::thread_guard::ThreadGuard::new(callback));
++      let user_data = Box::new((glib::thread_guard::ThreadGuard::new(callback), finish));
+       unsafe extern "C" fn cookies_trampoline<
+         P: FnOnce(std::result::Result<Vec<soup::Cookie>, glib::Error>) + 'static,
+       >(
+@@ -1199,22 +1203,21 @@
+         res: *mut gdk::gio::ffi::GAsyncResult,
+         user_data: glib::ffi::gpointer,
+       ) {
++        let (callback, finish) = *Box::from_raw(user_data as *mut (glib::thread_guard::ThreadGuard<P>, GetAllFinish));
+         let mut error = std::ptr::null_mut();
+-        let ret =
+-          webkit_cookie_manager_get_all_cookies_finish(_source_object as *mut _, res, &mut error);
++        let ret = finish(_source_object as *mut _, res, &mut error);
+         let result = if error.is_null() {
+           Ok(FromGlibPtrContainer::from_glib_full(ret))
+         } else {
+           Err(glib::translate::from_glib_full(error))
+         };
+-        let callback: Box<glib::thread_guard::ThreadGuard<P>> = Box::from_raw(user_data as *mut _);
+         let callback: P = callback.into_inner();
+         callback(result);
+       }
+       let callback = cookies_trampoline::<P>;
+ 
+       unsafe {
+-        webkit_cookie_manager_get_all_cookies(
++        get_all(
+           self.as_ref().to_glib_none().0,
+           cancellable.map(|p| p.as_ref()).to_glib_none().0,
+           Some(callback),
+@@ -1226,18 +1229,19 @@
+ 
+   impl CookieManageExt for CookieManager {}
+ 
+-  extern "C" {
+-    pub fn webkit_cookie_manager_get_all_cookies(
+-      cookie_manager: *mut webkit2gtk_sys::WebKitCookieManager,
+-      cancellable: *mut GCancellable,
+-      callback: GAsyncReadyCallback,
+-      user_data: glib::ffi::gpointer,
+-    );
+-
+-    pub fn webkit_cookie_manager_get_all_cookies_finish(
+-      cookie_manager: *mut WebKitCookieManager,
+-      result: *mut gio::ffi::GAsyncResult,
+-      error: *mut *mut glib::ffi::GError,
+-    ) -> *mut glib::ffi::GList;
++  pub type GetAll = unsafe extern "C" fn(
++    *mut WebKitCookieManager, *mut GCancellable, GAsyncReadyCallback, glib::ffi::gpointer
++  );
++  pub type GetAllFinish = unsafe extern "C" fn(
++    *mut WebKitCookieManager, *mut gio::ffi::GAsyncResult, *mut *mut glib::ffi::GError
++  ) -> *mut glib::ffi::GList;
++
++  // WebKitGTK 2.42 added these functions. URL-scoped cookie operations work on 2.38.
++  pub fn all_cookie_functions() -> Option<(GetAll, GetAllFinish)> {
++    let process = libloading::os::unix::Library::this();
++    unsafe {
++      Some((*process.get(b"webkit_cookie_manager_get_all_cookies\0").ok()?,
++            *process.get(b"webkit_cookie_manager_get_all_cookies_finish\0").ok()?))
++    }
+   }
+ }
+--- a/wry/src/webkitgtk/web_context.rs
++++ b/wry/src/webkitgtk/web_context.rs
+@@ -7,7 +7,7 @@
+ use crate::{Error, RequestAsyncResponder};
+ use gtk::glib::{self, MainContext, ObjectExt};
+ use http::{header::CONTENT_TYPE, HeaderName, HeaderValue, Request, Response as HttpResponse};
+-use soup::{MessageHeaders, MessageHeadersType};
++use soup::MessageHeaders;
+ use std::{
+   borrow::Cow,
+   cell::RefCell,
+@@ -208,7 +208,7 @@
+           Ok(req) => req,
+           Err(_) => {
+             request.finish_error(&mut gtk::glib::Error::new(
+-              glib::UriError::Failed,
++              gtk::gio::IOErrorEnum::InvalidData,
+               "Internal server error: could not create request.",
+             ));
+             return;
+@@ -232,7 +232,7 @@
+                 response.set_content_type(content_type);
+               }
+ 
+-              let headers = MessageHeaders::new(MessageHeadersType::Response);
++              let mut headers = MessageHeaders::response();
+               for (name, value) in http_response.headers().into_iter() {
+                 headers.append(name.as_str(), value.to_str().unwrap_or(""));
+               }
